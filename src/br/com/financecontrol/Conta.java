@@ -13,21 +13,25 @@ public class Conta {
         return saldo;
     }
 
-    public void registrarReceita(double valor) {
+    public boolean registrarReceita(double valor) {
         if (valor > 0) {
             saldo += valor;
-            System.out.println("Receita registrada!");
-        } else {
-            System.out.println("Erro: informe um valor maior que zero.");
+            return true;
         }
+
+        return false;
     }
 
-    public void registrarDespesa(double valor) {
-        if (valor > 0) {
+    public boolean registrarDespesa(double valor) {
+        if (valor > 0 && valor <= saldo) {
             saldo -= valor;
-            System.out.println("Despesa registrada!");
-        } else {
-            System.out.println("Erro: informe um valor maior que zero.");
+            return true;
         }
+
+        return false;
+    }
+
+    public boolean possuiSaldoSuficiente(double valor) {
+        return saldo >= valor;
     }
 }
