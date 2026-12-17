@@ -4,3 +4,8 @@ out/
 target/
 *.class
 .DS_Store
+# Dados financeiros locais
+financecontrol*.txt
+
+# Backups locais
+Main_backup_acentos.java

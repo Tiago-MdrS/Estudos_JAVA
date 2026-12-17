@@ -15,7 +15,8 @@ public class Transacao {
             String tipo,
             String categoria,
             double valor,
-            double saldoAposTransacao) {
+            double saldoAposTransacao
+    ) {
         this.tipo = tipo;
         this.categoria = categoria;
         this.valor = valor;
@@ -23,22 +24,43 @@ public class Transacao {
         this.saldoAposTransacao = saldoAposTransacao;
     }
 
+    public LocalDateTime getDataHora() {
+        return dataHora;
+    }
+
+    public void setDataHora(LocalDateTime dataHora) {
+        this.dataHora = dataHora;
+    }
+
     public String getTipo() {
         return tipo;
+    }
+
+    public void setTipo(String tipo) {
+        this.tipo = tipo;
     }
 
     public double getValor() {
         return valor;
     }
 
-    public LocalDateTime getDataHora() {
-        return dataHora;
+    public void setValor(double valor) {
+        this.valor = valor;
     }
 
     public double getSaldoAposTransacao() {
         return saldoAposTransacao;
     }
+
+    public void setSaldoAposTransacao(double saldoAposTransacao) {
+        this.saldoAposTransacao = saldoAposTransacao;
+    }
+
     public String getCategoria() {
         return categoria;
+    }
+
+    public void setCategoria(String categoria) {
+        this.categoria = categoria;
     }
 }

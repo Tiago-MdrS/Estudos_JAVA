@@ -6,14 +6,14 @@ import java.util.Scanner;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
 import java.util.TreeMap;
 
 public class Main {
 
+
     public static String formatarMoeda(double valor) {
         NumberFormat formato = NumberFormat.getCurrencyInstance(
-                new Locale("pt", "BR")
+                Locale.of("pt", "BR")
         );
 
         return formato.format(valor);
@@ -31,67 +31,111 @@ public class Main {
         System.out.println("      FINANCE CONTROL");
         System.out.println("===========================");
 
-        System.out.print("Informe seu saldo inicial: ");
-        double saldoInicial = entrada.nextDouble();
+        // Verifica se o arquivo já existe.
+        boolean arquivoExiste = GerenciadorArquivo.arquivoExiste();
 
-        if (saldoInicial < 0) {
+        // Tenta carregar os dados salvos.
+        Conta conta = GerenciadorArquivo.carregar(historico);
 
-            System.out.println("Saldo inicial inválido!");
+        // Se o arquivo existe, mas não foi possível carregar os dados,
+        // encerra o programa para proteger o arquivo original.
+        if (arquivoExiste && conta == null) {
 
-        } else {
+            System.out.println("Não foi possível iniciar o Finance Control.");
+            System.out.println("Verifique o arquivo de dados antes de continuar.");
 
-            Conta conta = new Conta(saldoInicial);
+            entrada.close();
+            return;
+        }
+
+        // Se não existir arquivo, solicita o saldo inicial.
+        if (!arquivoExiste) {
+
+            System.out.print("Informe seu saldo inicial: ");
+            double saldoInicial = entrada.nextDouble();
+
+            if (!Double.isFinite(saldoInicial) || saldoInicial < 0) {
+                System.out.println("Saldo inicial inválido!");
+                entrada.close();
+                return;
+            }
+
+            conta = new Conta(saldoInicial);
+
+            GerenciadorArquivo.salvar(
+                    conta.consultarSaldoInicial(),
+                    historico
+            );
 
             System.out.println("Saldo inicial registrado com sucesso!");
 
-            while (opcao != 7) {
+        } else {
 
-                System.out.println("\n========== MENU ==========");
-                System.out.println("1 - Consultar saldo");
-                System.out.println("2 - Registrar receita");
-                System.out.println("3 - Registrar despesa");
-                System.out.println("4 - Consultar histórico");
-                System.out.println("5 - Consultar resumo financeiro");
-                System.out.println("6 - Consultar despesas por categoria");
-                System.out.println("7 - Sair");
-                System.out.print("Escolha uma opção: ");
+            System.out.println("Dados anteriores carregados com sucesso!");
+            System.out.println(
+                    "Saldo atual: " + formatarMoeda(conta.consultarSaldo())
+            );
+        }
 
-                opcao = entrada.nextInt();
+        while (opcao != 9) {
 
-                switch (opcao) {
+            System.out.println("\n========== MENU ==========");
+            System.out.println("1 - Consultar saldo");
+            System.out.println("2 - Registrar receita");
+            System.out.println("3 - Registrar despesa");
+            System.out.println("4 - Consultar histórico");
+            System.out.println("5 - Consultar resumo financeiro");
+            System.out.println("6 - Consultar despesas por categoria");
+            System.out.println("7 - Editar transação");
+            System.out.println("8 - Excluir transação");
+            System.out.println("9 - Sair");
+            System.out.print("Escolha uma opção: ");
 
-                    case 1:
-                        consultarSaldo(conta);
-                        break;
+            opcao = entrada.nextInt();
 
-                    case 2:
-                        registrarReceita(conta, entrada, historico);
-                        break;
+            switch (opcao) {
 
-                    case 3:
-                        registrarDespesa(conta, entrada, historico);
-                        break;
+                case 1:
+                    consultarSaldo(conta);
+                    break;
 
-                    case 4:
-                        consultarHistorico(historico);
-                        break;
+                case 2:
+                    registrarReceita(conta, entrada, historico);
+                    break;
 
-                    case 5:
-                        consultarResumo(historico, conta);
-                        break;
+                case 3:
+                    registrarDespesa(conta, entrada, historico);
+                    break;
 
-                    case 6:
-                        consultarDespesasPorcategoria(historico);
-                        break;
+                case 4:
+                    consultarHistorico(historico);
+                    break;
 
-                    case 7:
-                        System.out.println("Obrigado por utilizar o Finance Control!");
-                        break;
+                case 5:
+                    consultarResumo(historico, conta);
+                    break;
 
-                    default:
-                        System.out.println("Opção inválida!");
-                        break;
-                }
+                case 6:
+                    consultarDespesasPorCategoria(historico);
+                    break;
+
+                case 7:
+                    editarTransacao(conta, entrada, historico);
+                    break;
+
+                case 8:
+                    excluirTransacao(conta, entrada, historico);
+                    break;
+
+                case 9:
+                    System.out.println(
+                            "Obrigado por utilizar o Finance Control!"
+                    );
+                    break;
+
+                default:
+                    System.out.println("Opção inválida!");
+                    break;
             }
         }
 
@@ -116,7 +160,15 @@ public class Main {
         entrada.nextLine();
 
         System.out.print("Informe a categoria da receita: ");
-        String categoria = entrada.nextLine();
+        String categoria = entrada.nextLine().trim();
+
+        if (categoria.isEmpty()) {
+            System.out.println("Erro: informe uma categoria.");
+            return;
+        }
+
+        categoria = categoria.substring(0, 1).toUpperCase()
+                + categoria.substring(1).toLowerCase();
 
         if (conta.registrarReceita(receita)) {
 
@@ -129,12 +181,17 @@ public class Main {
 
             System.out.println("Receita registrada!");
 
+            // Salva os dados após registrar a receita.
+            GerenciadorArquivo.salvar(
+                    conta.consultarSaldoInicial(),
+                    historico
+            );
+
         } else {
 
             System.out.println("Erro: informe um valor maior que zero.");
         }
     }
-
 
     public static void registrarDespesa(
             Conta conta,
@@ -147,31 +204,43 @@ public class Main {
         entrada.nextLine();
 
         if (despesa <= 0) {
-
             System.out.println("Erro: informe um valor maior que zero.");
-
-        } else if (!conta.possuiSaldoSuficiente(despesa)) {
-
-            System.out.println("Erro: saldo insuficiente!");
-
-        } else {
-
-            System.out.print("Informe a categoria da despesa: ");
-            String categoria = entrada.nextLine();
-
-            conta.registrarDespesa(despesa);
-
-            historico.add(new Transacao(
-                    "Despesa",
-                    categoria,
-                    despesa,
-                    conta.consultarSaldo()
-            ));
-
-            System.out.println("Despesa registrada!");
+            return;
         }
-    }
 
+        if (!conta.possuiSaldoSuficiente(despesa)) {
+            System.out.println("Erro: saldo insuficiente!");
+            return;
+        }
+
+        System.out.print("Informe a categoria da despesa: ");
+        String categoria = entrada.nextLine().trim();
+
+        if (categoria.isEmpty()) {
+            System.out.println("Erro: informe uma categoria.");
+            return;
+        }
+
+        categoria = categoria.substring(0, 1).toUpperCase()
+                + categoria.substring(1).toLowerCase();
+
+        conta.registrarDespesa(despesa);
+
+        historico.add(new Transacao(
+                "Despesa",
+                categoria,
+                despesa,
+                conta.consultarSaldo()
+        ));
+
+        System.out.println("Despesa registrada!");
+
+        // Salva os dados após registrar a despesa.
+        GerenciadorArquivo.salvar(
+                conta.consultarSaldoInicial(),
+                historico
+        );
+    }
 
     public static void consultarHistorico(
             ArrayList<Transacao> historico) {
@@ -235,31 +304,239 @@ public class Main {
         System.out.println("Saldo atual: " + formatarMoeda(conta.consultarSaldo()));
     }
 
-    public static void consultarDespesasPorcategoria( ArrayList<Transacao> historico) {
-        TreeMap<String, Double> despesasPorcategoria = new TreeMap<>();
+    public static void consultarDespesasPorCategoria(
+            ArrayList<Transacao> historico) {
 
-        for( Transacao transacao : historico) {
-            if (transacao.getTipo().equals("Despesa")){
+        TreeMap<String, Double> despesasPorCategoria = new TreeMap<>();
+
+        for (Transacao transacao : historico) {
+
+            if (transacao.getTipo().equals("Despesa")) {
+
                 String categoria = transacao.getCategoria();
                 double valor = transacao.getValor();
 
-                despesasPorcategoria.put(
+                despesasPorCategoria.put(
                         categoria,
-                        despesasPorcategoria.getOrDefault(categoria, 0.0) + valor
+                        despesasPorCategoria.getOrDefault(categoria, 0.0) + valor
                 );
             }
         }
+
         System.out.println("\n===== DESPESAS POR CATEGORIA =====");
 
-        if (despesasPorcategoria.isEmpty()) {
+        if (despesasPorCategoria.isEmpty()) {
+
             System.out.println("Nenhuma despesa registrada.");
+
         } else {
-            for (String categoria : despesasPorcategoria.keySet()) {
+
+            for (String categoria : despesasPorCategoria.keySet()) {
+
                 System.out.println(
                         categoria + ": "
-                                + formatarMoeda(despesasPorcategoria.get(categoria))
+                                + formatarMoeda(despesasPorCategoria.get(categoria))
                 );
             }
         }
+    }
+
+    public static void editarTransacao(
+            Conta conta,
+            Scanner entrada,
+            ArrayList<Transacao> historico) {
+
+        if (historico.isEmpty()) {
+            System.out.println("Nenhuma transação disponível para edição.");
+            return;
+        }
+
+        System.out.println("\n===== TRANSAÇÕES DISPONÍVEIS =====");
+
+        for (int i = 0; i < historico.size(); i++) {
+
+            Transacao transacao = historico.get(i);
+
+            System.out.println(
+                    (i + 1) + " - "
+                            + transacao.getTipo() + " | "
+                            + transacao.getCategoria() + " | "
+                            + formatarMoeda(transacao.getValor())
+            );
+        }
+
+        System.out.print("Escolha a transação que deseja editar: ");
+        int indice = entrada.nextInt();
+        entrada.nextLine();
+
+        if (indice < 1 || indice > historico.size()) {
+            System.out.println("Transação inválida!");
+            return;
+        }
+
+        Transacao transacao = historico.get(indice - 1);
+
+        System.out.print("Informe o novo valor: ");
+        double novoValor = entrada.nextDouble();
+        entrada.nextLine();
+
+        if (!Double.isFinite(novoValor) || novoValor <= 0) {
+            System.out.println("Erro: informe um valor maior que zero.");
+            return;
+        }
+
+        System.out.print("Informe a nova categoria: ");
+        String novaCategoria = entrada.nextLine().trim();
+
+        if (novaCategoria.isEmpty()) {
+            System.out.println("Erro: informe uma categoria.");
+            return;
+        }
+
+        novaCategoria = novaCategoria.substring(0, 1).toUpperCase()
+                + novaCategoria.substring(1).toLowerCase();
+
+        // Recupera o saldo inicial da conta.
+        double saldoInicial = conta.consultarSaldo();
+
+        for (Transacao item : historico) {
+
+            if (item.getTipo().equals("Receita")) {
+                saldoInicial -= item.getValor();
+
+            } else if (item.getTipo().equals("Despesa")) {
+                saldoInicial += item.getValor();
+            }
+        }
+
+        // Simula as transações com o novo valor.
+        double saldoSimulado = saldoInicial;
+
+        for (Transacao item : historico) {
+
+            double valor = item == transacao
+                    ? novoValor
+                    : item.getValor();
+
+            if (item.getTipo().equals("Receita")) {
+
+                saldoSimulado += valor;
+
+            } else if (item.getTipo().equals("Despesa")) {
+
+                if (valor > saldoSimulado) {
+                    System.out.println(
+                            "Erro: a edição deixaria o saldo negativo."
+                    );
+                    return;
+                }
+
+                saldoSimulado -= valor;
+            }
+        }
+
+        // Aplica as alterações após validar o saldo.
+        transacao.setValor(novoValor);
+        transacao.setCategoria(novaCategoria);
+
+        conta.recalcularSaldo(historico);
+
+        // Salva os dados após editar a transação.
+        GerenciadorArquivo.salvar(
+                conta.consultarSaldoInicial(),
+                historico
+        );
+
+        System.out.println("Transação editada com sucesso!");
+    }
+
+    public static void excluirTransacao(
+            Conta conta,
+            Scanner entrada,
+            ArrayList<Transacao> historico) {
+
+        if (historico.isEmpty()) {
+            System.out.println("\nNão existem transações para excluir.");
+            return;
+        }
+
+        System.out.println("\n=== EXCLUIR TRANSAÇÃO ===");
+
+        for (int i = 0; i < historico.size(); i++) {
+            Transacao transacao = historico.get(i);
+
+            System.out.println("\n" + (i + 1) + " - " + transacao.getTipo());
+            System.out.println("Categoria: " + transacao.getCategoria());
+            System.out.println("Valor: " + formatarMoeda(transacao.getValor()));
+        }
+
+        System.out.print("\nDigite o número da transação que deseja excluir: ");
+        int indice = entrada.nextInt();
+        entrada.nextLine();
+
+        if (indice < 1 || indice > historico.size()) {
+            System.out.println("Erro: transação inválida!");
+            return;
+        }
+
+        Transacao transacao = historico.get(indice - 1);
+
+        System.out.print("Confirma a exclusão? (S/N): ");
+        String confirmacao = entrada.nextLine();
+
+        if (!confirmacao.trim().equalsIgnoreCase("S")) {
+            System.out.println("Exclusão cancelada.");
+            return;
+        }
+
+        double saldoInicial = conta.consultarSaldo();
+
+        for (Transacao item : historico) {
+
+            if (item.getTipo().equals("Receita")) {
+                saldoInicial -= item.getValor();
+
+            } else if (item.getTipo().equals("Despesa")) {
+                saldoInicial += item.getValor();
+            }
+        }
+
+        double saldoSimulado = saldoInicial;
+
+        for (Transacao item : historico) {
+
+            if (item == transacao) {
+                continue;
+            }
+
+            if (item.getTipo().equals("Receita")) {
+                saldoSimulado += item.getValor();
+
+            } else if (item.getTipo().equals("Despesa")) {
+
+                if (item.getValor() > saldoSimulado) {
+                    System.out.println(
+                            "Erro: não é possível excluir essa transação, "
+                                    + "pois isso deixaria o saldo negativo."
+                    );
+                    return;
+                }
+
+                saldoSimulado -= item.getValor();
+            }
+        }
+
+        historico.remove(indice - 1);
+
+        conta.recalcularSaldo(historico);
+
+        // Salva os dados após excluir a transação.
+        GerenciadorArquivo.salvar(
+                conta.consultarSaldoInicial(),
+                historico
+        );
+
+        System.out.println("\nTransação excluída com sucesso!");
+        System.out.println("Novo saldo: " + formatarMoeda(conta.consultarSaldo()));
     }
 }
