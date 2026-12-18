@@ -10,6 +10,7 @@ public class Transacao {
     private double valor;
     private double saldoAposTransacao;
     private String categoria;
+    private String descricao;
 
     public Transacao(
             String tipo,
@@ -22,6 +23,13 @@ public class Transacao {
         this.valor = valor;
         this.dataHora = LocalDateTime.now();
         this.saldoAposTransacao = saldoAposTransacao;
+    }
+
+    public String getDescricao() {
+        return descricao;
+    }
+    public void setDescricao(String descricao) {
+        this.descricao = descricao;
     }
 
     public LocalDateTime getDataHora() {

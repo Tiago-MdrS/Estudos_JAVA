@@ -21,40 +21,112 @@ public class GerenciadorArquivo {
         return Files.exists(Path.of(ARQUIVO));
     }
 
-    public static void salvar(
+
+
+    public static boolean salvar(
             double saldoInicial,
             ArrayList<Transacao> historico) {
 
-        try (BufferedWriter escritor = new BufferedWriter(
-                new FileWriter(ARQUIVO, StandardCharsets.UTF_8))) {
+        Path arquivoOriginal = Path.of(ARQUIVO).toAbsolutePath();
+        Path arquivoTemporario = null;
 
-            escritor.write(String.valueOf(saldoInicial));
-            escritor.newLine();
+        try {
 
-            for (Transacao transacao : historico) {
+            // Cria um arquivo temporário na mesma pasta do original.
+            arquivoTemporario = Files.createTempFile(
+                    arquivoOriginal.getParent(),
+                    "financecontrol-",
+                    ".tmp"
+            );
 
-                String categoriaCodificada = Base64.getEncoder()
-                        .encodeToString(
-                                transacao.getCategoria()
-                                        .getBytes(StandardCharsets.UTF_8)
-                        );
+            // Grava os dados no arquivo temporário.
+            try (BufferedWriter escritor = Files.newBufferedWriter(
+                    arquivoTemporario,
+                    StandardCharsets.UTF_8)) {
 
-                escritor.write(
-                        transacao.getTipo() + ";" +
-                                categoriaCodificada + ";" +
-                                transacao.getValor() + ";" +
-                                transacao.getDataHora()
+                escritor.write(String.valueOf(saldoInicial));
+                escritor.newLine();
+
+                for (Transacao transacao : historico) {
+
+                    String categoriaCodificada = Base64.getEncoder()
+                            .encodeToString(
+                                    transacao.getCategoria()
+                                            .getBytes(StandardCharsets.UTF_8)
+                            );
+
+                    String descricao = transacao.getDescricao() == null
+                            ? ""
+                            : transacao.getDescricao();
+
+                    String descricaoCodificada = Base64.getEncoder()
+                            .encodeToString(
+                                    descricao.getBytes(StandardCharsets.UTF_8)
+                            );
+
+                    escritor.write(
+                            transacao.getTipo() + ";" +
+                                    categoriaCodificada + ";" +
+                                    transacao.getValor() + ";" +
+                                    transacao.getDataHora() + ";" +
+                                    descricaoCodificada
+                    );
+
+                    escritor.newLine();
+                }
+            }
+
+            // Tenta substituir o original atomicamente.
+            try {
+
+                Files.move(
+                        arquivoTemporario,
+                        arquivoOriginal,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
                 );
 
-                escritor.newLine();
+            } catch (java.nio.file.AtomicMoveNotSupportedException
+                     | java.nio.file.FileAlreadyExistsException e) {
+
+                // Alternativa quando a operação atômica não é suportada.
+                Files.move(
+                        arquivoTemporario,
+                        arquivoOriginal,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                );
             }
 
             System.out.println("Dados salvos com sucesso!");
+            return true;
 
         } catch (IOException e) {
-            System.out.println("Erro ao salvar os dados: " + e.getMessage());
+
+            System.out.println(
+                    "Erro ao salvar os dados: " + e.getMessage()
+            );
+
+            return false;
+
+        } finally {
+
+            // Remove o temporário caso ele ainda exista.
+            if (arquivoTemporario != null) {
+
+                try {
+                    Files.deleteIfExists(arquivoTemporario);
+
+                } catch (IOException e) {
+                    System.out.println(
+                            "Aviso: não foi possível remover o arquivo temporário: "
+                                    + e.getMessage()
+                    );
+                }
+            }
         }
     }
+
+
 
     public static Conta carregar(ArrayList<Transacao> historico) {
 
@@ -81,7 +153,7 @@ public class GerenciadorArquivo {
 
                 String[] dados = linha.split(";", -1);
 
-                if (dados.length != 4) {
+                if (dados.length != 4 && dados.length != 5) {
                     throw new IOException("Formato de transação inválido.");
                 }
 
@@ -108,6 +180,15 @@ public class GerenciadorArquivo {
 
                 LocalDateTime dataHora = LocalDateTime.parse(dados[3]);
 
+                String descricao = "";
+
+                if (dados.length == 5) {
+                    descricao = new String(
+                            Base64.getDecoder().decode(dados[4]),
+                            StandardCharsets.UTF_8
+                    );
+                }
+
                 Transacao transacao = new Transacao(
                         tipo,
                         categoria,
@@ -116,6 +197,7 @@ public class GerenciadorArquivo {
                 );
 
                 transacao.setDataHora(dataHora);
+                transacao.setDescricao(descricao);
 
                 transacoesCarregadas.add(transacao);
             }
@@ -127,6 +209,10 @@ public class GerenciadorArquivo {
                 if (transacao.getTipo().equals("Receita")) {
 
                     saldoSimulado += transacao.getValor();
+
+                    if (!Double.isFinite(saldoSimulado)) {
+                        throw new IOException("Saldo calculado inválido.");
+                    }
 
                 } else {
 
