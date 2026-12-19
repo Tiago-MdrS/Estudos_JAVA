@@ -1,3 +1,4 @@
+
 package br.com.financecontrol.interfacegrafica;
 
 import br.com.financecontrol.Conta;
@@ -24,7 +25,9 @@ public class TelaRelatorios extends JPanel {
     private final ArrayList<Transacao> historico;
 
     private JPanel painelIndicadores;
-    private JPanel painelListaCategorias;
+
+    private GraficoFinanceiro graficoReceitasDespesas;
+    private GraficoFinanceiro graficoDespesasCategorias;
 
     private JComboBox<String> filtroPeriodo;
     private JButton botaoExportar;
@@ -92,31 +95,41 @@ public class TelaRelatorios extends JPanel {
         painelSuperior.add(painelIndicadores, BorderLayout.CENTER);
 
         painelConteudo.add(painelSuperior, BorderLayout.NORTH);
+
         filtroPeriodo.addActionListener(e -> carregarDados());
 
-        JPanel painelCategorias = new JPanel(new BorderLayout(10, 10));
-        painelCategorias.setBackground(Color.WHITE);
-        painelCategorias.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(225, 228, 235)),
-                        BorderFactory.createEmptyBorder(15, 15, 15, 15)
-                )
+        JPanel painelGraficos = new JPanel(
+                new GridLayout(2, 1, 15, 15)
+        );
+        painelGraficos.setOpaque(false);
+
+        graficoReceitasDespesas = new GraficoFinanceiro(
+                "Receitas x Despesas por mês",
+                new String[]{"Receitas", "Despesas"},
+                new Color[]{
+                        new Color(22, 163, 74),
+                        new Color(220, 38, 38)
+                }
         );
 
-        JLabel tituloCategorias = new JLabel("Despesas por categoria");
-        tituloCategorias.setFont(new Font("Arial", Font.BOLD, 18));
-
-        painelCategorias.add(tituloCategorias, BorderLayout.NORTH);
-
-        painelListaCategorias = new JPanel();
-        painelListaCategorias.setLayout(
-                new BoxLayout(painelListaCategorias, BoxLayout.Y_AXIS)
+        graficoDespesasCategorias = new GraficoFinanceiro(
+                "Despesas por categoria",
+                new String[]{"Despesas"},
+                new Color[]{
+                        new Color(37, 99, 235)
+                }
         );
-        painelListaCategorias.setBackground(Color.WHITE);
 
-        painelCategorias.add(painelListaCategorias, BorderLayout.CENTER);
+        painelGraficos.add(graficoReceitasDespesas);
+        painelGraficos.add(graficoDespesasCategorias);
 
-        painelConteudo.add(painelCategorias, BorderLayout.CENTER);
+        JScrollPane rolagem = new JScrollPane(painelGraficos);
+        rolagem.setBorder(null);
+        rolagem.setOpaque(false);
+        rolagem.getViewport().setOpaque(false);
+        rolagem.getVerticalScrollBar().setUnitIncrement(16);
+
+        painelConteudo.add(rolagem, BorderLayout.CENTER);
 
         add(titulo, BorderLayout.NORTH);
         add(painelConteudo, BorderLayout.CENTER);
@@ -155,6 +168,9 @@ public class TelaRelatorios extends JPanel {
         LinkedHashMap<String, Double> despesasPorCategoria =
                 new LinkedHashMap<>();
 
+        LinkedHashMap<String, double[]> dadosMensais =
+                new LinkedHashMap<>();
+
         LocalDate hoje = LocalDate.now();
 
         String periodoSelecionado =
@@ -178,16 +194,31 @@ public class TelaRelatorios extends JPanel {
 
             if (inicioPeriodo != null
                     && dataTransacao.isBefore(inicioPeriodo)) {
+
                 continue;
             }
+
+            String mes = transacao.getDataHora()
+                    .format(DateTimeFormatter.ofPattern("MM/yyyy"));
+
+            double[] valoresMes = dadosMensais.getOrDefault(
+                    mes,
+                    new double[]{0, 0}
+            );
 
             if (transacao.getTipo().equals("Receita")) {
 
                 totalReceitas += transacao.getValor();
 
+                valoresMes[0] += transacao.getValor();
+                dadosMensais.put(mes, valoresMes);
+
             } else if (transacao.getTipo().equals("Despesa")) {
 
                 totalDespesas += transacao.getValor();
+
+                valoresMes[1] += transacao.getValor();
+                dadosMensais.put(mes, valoresMes);
 
                 String categoria = transacao.getCategoria();
 
@@ -198,6 +229,26 @@ public class TelaRelatorios extends JPanel {
                 );
             }
         }
+
+        // Atualizar gráfico mensal
+        graficoReceitasDespesas.atualizarDados(dadosMensais);
+
+        // Preparar dados do gráfico por categoria
+        LinkedHashMap<String, double[]> dadosCategorias =
+                new LinkedHashMap<>();
+
+        for (String categoria : despesasPorCategoria.keySet()) {
+
+            dadosCategorias.put(
+                    categoria,
+                    new double[]{
+                            despesasPorCategoria.get(categoria)
+                    }
+            );
+        }
+
+        // Atualizar gráfico por categoria
+        graficoDespesasCategorias.atualizarDados(dadosCategorias);
 
         double saldoAtual = conta.consultarSaldo();
         double resultadoFinanceiro = totalReceitas - totalDespesas;
@@ -232,100 +283,13 @@ public class TelaRelatorios extends JPanel {
 
         painelIndicadores.revalidate();
         painelIndicadores.repaint();
-
-        painelListaCategorias.removeAll();
-
-        if (despesasPorCategoria.isEmpty()) {
-
-            JLabel mensagem = new JLabel("Nenhuma despesa registrada.");
-            mensagem.setFont(new Font("Arial", Font.PLAIN, 14));
-            mensagem.setForeground(new Color(120, 120, 120));
-
-            painelListaCategorias.add(mensagem);
-
-        } else {
-
-            double maiorDespesa = 0;
-
-            for (double valor : despesasPorCategoria.values()) {
-                maiorDespesa = Math.max(maiorDespesa, valor);
-            }
-
-            for (String categoria : despesasPorCategoria.keySet()) {
-
-                double valor = despesasPorCategoria.get(categoria);
-
-                JPanel linha = new JPanel(new BorderLayout(10, 8));
-                linha.setBackground(Color.WHITE);
-                linha.setBorder(
-                        BorderFactory.createEmptyBorder(12, 5, 12, 5)
-                );
-
-                JPanel painelInformacoes =
-                        new JPanel(new BorderLayout());
-
-                painelInformacoes.setOpaque(false);
-
-                JLabel nomeCategoria = new JLabel(categoria);
-                nomeCategoria.setFont(
-                        new Font("Arial", Font.PLAIN, 15)
-                );
-
-                JLabel valorCategoria = new JLabel(
-                        formatoMoeda.format(valor)
-                );
-
-                valorCategoria.setFont(
-                        new Font("Arial", Font.BOLD, 15)
-                );
-
-                valorCategoria.setForeground(new Color(220, 38, 38));
-
-                painelInformacoes.add(
-                        nomeCategoria,
-                        BorderLayout.WEST
-                );
-
-                painelInformacoes.add(
-                        valorCategoria,
-                        BorderLayout.EAST
-                );
-
-                int percentual = maiorDespesa > 0
-                        ? (int) Math.round((valor / maiorDespesa) * 100)
-                        : 0;
-
-                JProgressBar barra = new JProgressBar(0, 100);
-
-                barra.setValue(percentual);
-                barra.setStringPainted(false);
-                barra.setForeground(new Color(37, 99, 235));
-                barra.setBackground(new Color(230, 235, 243));
-                barra.setBorderPainted(false);
-                barra.setPreferredSize(new Dimension(100, 10));
-                barra.setMaximumSize(new Dimension(Integer.MAX_VALUE, 10));
-
-                linha.add(
-                        painelInformacoes,
-                        BorderLayout.NORTH
-                );
-
-                linha.add(
-                        barra,
-                        BorderLayout.CENTER
-                );
-
-                painelListaCategorias.add(linha);
-            }
-        }
-
-        painelListaCategorias.revalidate();
-        painelListaCategorias.repaint();
     }
 
     private void exportarCSV() {
 
-        JFileChooser seletorArquivo = new JFileChooser(new File(System.getProperty("user.dir")));
+        JFileChooser seletorArquivo = new JFileChooser(
+                new File(System.getProperty("user.dir"))
+        );
 
         seletorArquivo.setDialogTitle("Salvar relatório financeiro");
         seletorArquivo.setSelectedFile(
@@ -359,11 +323,13 @@ public class TelaRelatorios extends JPanel {
         }
 
         try {
+
             salvarCSV(arquivo);
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Relatório exportado com sucesso!\nLocal: " + arquivo.getAbsolutePath(),
+                    "Relatório exportado com sucesso!\nLocal: "
+                            + arquivo.getAbsolutePath(),
                     "Exportação concluída",
                     JOptionPane.INFORMATION_MESSAGE
             );
@@ -372,12 +338,14 @@ public class TelaRelatorios extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Não foi possível exportar o relatório:\n" + erro.getMessage(),
+                    "Não foi possível exportar o relatório:\n"
+                            + erro.getMessage(),
                     "Erro na exportação",
                     JOptionPane.ERROR_MESSAGE
             );
         }
     }
+
     private void salvarCSV(File arquivo) throws IOException {
 
         LocalDate hoje = LocalDate.now();
@@ -400,7 +368,10 @@ public class TelaRelatorios extends JPanel {
                 DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
         try (BufferedWriter escritor = new BufferedWriter(
-                new OutputStreamWriter(new FileOutputStream(arquivo), StandardCharsets.UTF_8))) {
+                new OutputStreamWriter(
+                        new FileOutputStream(arquivo),
+                        StandardCharsets.UTF_8
+                ))) {
 
             escritor.write(0xFEFF);
             escritor.write("Tipo;Categoria;Descrição;Valor;Data");
@@ -413,6 +384,7 @@ public class TelaRelatorios extends JPanel {
 
                 if (inicioPeriodo != null
                         && dataTransacao.isBefore(inicioPeriodo)) {
+
                     continue;
                 }
 
@@ -420,7 +392,11 @@ public class TelaRelatorios extends JPanel {
                         transacao.getTipo() + ";"
                                 + transacao.getCategoria() + ";"
                                 + transacao.getDescricao() + ";"
-                                + String.format(Locale.US, "%.2f", transacao.getValor()) + ";"
+                                + String.format(
+                                Locale.US,
+                                "%.2f",
+                                transacao.getValor()
+                        ) + ";"
                                 + transacao.getDataHora().format(formatoData)
                 );
 
