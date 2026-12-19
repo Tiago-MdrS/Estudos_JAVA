@@ -15,8 +15,13 @@ public class TelaPrincipal extends JFrame {
     private JPanel painelPrincipal;
     private CardLayout gerenciadorTelas;
 
+
+
     private JPanel painelCards;
+    private JPanel painelVisaoGeral;
     private TelaHistorico telaHistorico;
+
+    private TelaRelatorios telaRelatorios;
 
     private final Conta conta;
     private final ArrayList<Transacao> historico;
@@ -49,7 +54,7 @@ public class TelaPrincipal extends JFrame {
         painelPrincipal.setLayout(gerenciadorTelas);
         painelPrincipal.setBackground(new Color(245, 246, 250));
 
-        JPanel painelVisaoGeral = new JPanel(new BorderLayout());
+        painelVisaoGeral = new JPanel(new BorderLayout());
         painelVisaoGeral.setBackground(new Color(245, 246, 250));
 
         JLabel titulo = new JLabel("Visão geral");
@@ -86,8 +91,17 @@ public class TelaPrincipal extends JFrame {
                 "despesas"
         );
 
-        telaHistorico = new TelaHistorico(historico);
+        telaHistorico = new TelaHistorico(
+                conta,
+                historico,
+                this::atualizarDados
+        );
+        telaRelatorios = new TelaRelatorios(
+                conta,
+                historico
+        );
         painelPrincipal.add(telaHistorico, "historico");
+        painelPrincipal.add(telaRelatorios, "relatorios");
 
         add(criarMenuLateral(), BorderLayout.WEST);
         add(painelPrincipal, BorderLayout.CENTER);
@@ -134,32 +148,26 @@ public class TelaPrincipal extends JFrame {
         return painel;
     }
 
+
     public void atualizarDados() {
 
-        painelPrincipal.remove(0);
-
-        JPanel painelVisaoGeral = new JPanel(new BorderLayout());
-        painelVisaoGeral.setBackground(new Color(245, 246, 250));
-
-        JLabel titulo = new JLabel("Visão geral");
-        titulo.setFont(new Font("Arial", Font.BOLD, 26));
-        titulo.setForeground(new Color(31, 41, 55));
-        titulo.setBorder(
-                BorderFactory.createEmptyBorder(30, 30, 20, 30)
-        );
-
-        painelVisaoGeral.add(titulo, BorderLayout.NORTH);
+        painelVisaoGeral.remove(painelCards);
 
         painelCards = criarPainelCards();
+
         painelVisaoGeral.add(painelCards, BorderLayout.CENTER);
 
-        painelPrincipal.add(painelVisaoGeral, "visaoGeral");
-
         telaHistorico.carregarTransacoes();
+
+        telaRelatorios.carregarDados();
+
+        painelVisaoGeral.revalidate();
+        painelVisaoGeral.repaint();
 
         painelPrincipal.revalidate();
         painelPrincipal.repaint();
     }
+
 
     private String formatarMoeda(double valor) {
         NumberFormat formato = NumberFormat.getCurrencyInstance(
@@ -250,6 +258,9 @@ public class TelaPrincipal extends JFrame {
 
                 case "Histórico":
                     trocarTela("historico");
+                    break;
+                case "Relatórios":
+                    trocarTela("relatorios");
                     break;
             }
         });
