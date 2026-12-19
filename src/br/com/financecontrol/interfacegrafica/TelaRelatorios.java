@@ -7,6 +7,13 @@ import javax.swing.*;
 import java.awt.*;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -20,6 +27,7 @@ public class TelaRelatorios extends JPanel {
     private JPanel painelListaCategorias;
 
     private JComboBox<String> filtroPeriodo;
+    private JButton botaoExportar;
 
     private final NumberFormat formatoMoeda =
             NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"));
@@ -66,6 +74,16 @@ public class TelaRelatorios extends JPanel {
 
         painelFiltros.add(new JLabel("Período:"));
         painelFiltros.add(filtroPeriodo);
+
+        botaoExportar = new JButton("Exportar CSV");
+        botaoExportar.setFont(new Font("Arial", Font.BOLD, 13));
+        botaoExportar.setBackground(new Color(37, 99, 235));
+        botaoExportar.setForeground(Color.WHITE);
+        botaoExportar.setFocusPainted(false);
+        botaoExportar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+        painelFiltros.add(botaoExportar);
+        botaoExportar.addActionListener(e -> exportarCSV());
 
         JPanel painelSuperior = new JPanel(new BorderLayout(10, 10));
         painelSuperior.setOpaque(false);
@@ -303,5 +321,111 @@ public class TelaRelatorios extends JPanel {
 
         painelListaCategorias.revalidate();
         painelListaCategorias.repaint();
+    }
+
+    private void exportarCSV() {
+
+        JFileChooser seletorArquivo = new JFileChooser(new File(System.getProperty("user.dir")));
+
+        seletorArquivo.setDialogTitle("Salvar relatório financeiro");
+        seletorArquivo.setSelectedFile(
+                new File("relatorio_financeiro.csv")
+        );
+
+        int resultado = seletorArquivo.showSaveDialog(this);
+
+        if (resultado != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File arquivo = seletorArquivo.getSelectedFile();
+
+        if (!arquivo.getName().toLowerCase().endsWith(".csv")) {
+            arquivo = new File(arquivo.getAbsolutePath() + ".csv");
+        }
+
+        if (arquivo.exists()) {
+
+            int confirmacao = JOptionPane.showConfirmDialog(
+                    this,
+                    "Esse arquivo já existe. Deseja substituí-lo?",
+                    "Confirmar substituição",
+                    JOptionPane.YES_NO_OPTION
+            );
+
+            if (confirmacao != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+
+        try {
+            salvarCSV(arquivo);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Relatório exportado com sucesso!\nLocal: " + arquivo.getAbsolutePath(),
+                    "Exportação concluída",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+        } catch (IOException erro) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível exportar o relatório:\n" + erro.getMessage(),
+                    "Erro na exportação",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+    private void salvarCSV(File arquivo) throws IOException {
+
+        LocalDate hoje = LocalDate.now();
+
+        String periodoSelecionado =
+                (String) filtroPeriodo.getSelectedItem();
+
+        LocalDate inicioPeriodo = null;
+
+        if ("Mês atual".equals(periodoSelecionado)) {
+
+            inicioPeriodo = hoje.withDayOfMonth(1);
+
+        } else if ("Últimos 30 dias".equals(periodoSelecionado)) {
+
+            inicioPeriodo = hoje.minusDays(29);
+        }
+
+        DateTimeFormatter formatoData =
+                DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+
+        try (BufferedWriter escritor = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(arquivo), StandardCharsets.UTF_8))) {
+
+            escritor.write(0xFEFF);
+            escritor.write("Tipo;Categoria;Descrição;Valor;Data");
+            escritor.newLine();
+
+            for (Transacao transacao : historico) {
+
+                LocalDate dataTransacao =
+                        transacao.getDataHora().toLocalDate();
+
+                if (inicioPeriodo != null
+                        && dataTransacao.isBefore(inicioPeriodo)) {
+                    continue;
+                }
+
+                escritor.write(
+                        transacao.getTipo() + ";"
+                                + transacao.getCategoria() + ";"
+                                + transacao.getDescricao() + ";"
+                                + String.format(Locale.US, "%.2f", transacao.getValor()) + ";"
+                                + transacao.getDataHora().format(formatoData)
+                );
+
+                escritor.newLine();
+            }
+        }
     }
 }
